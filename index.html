@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Signal — the attention layer for your Admin Center</title>
+<meta name="description" content="Signal: an AI-native notification experience for an organisation Admin Center. Notice what matters, understand the blast radius, act in place." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;450;500;600&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#FBFAF7; --ink:#1B1A17; --ink2:#6E6C64; --ink3:#9A988E;
+    --card:#FFFFFF; --paper2:#F4F1EA; --line:#E7E3DA;
+    --teal:#0C6E7A; --teal-soft:#EAF3F2;
+    --critical:#BE4439; --amber:#A9761C; --sage:#4C7A59; --indigo:#5762A6;
+    --radius:14px; --shadow:0 1px 2px rgba(27,26,23,.04),0 8px 24px -16px rgba(27,26,23,.18);
+    --serif:'Fraunces',Georgia,serif; --sans:'Inter',system-ui,sans-serif; --mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:var(--sans); color:var(--ink); background:var(--paper);
+    -webkit-font-smoothing:antialiased; font-size:14px; line-height:1.45;
+    background-image:radial-gradient(rgba(27,26,23,.025) .5px,transparent .5px); background-size:4px 4px;
+  }
+  h1,h2,h3,h4{font-family:var(--serif); font-weight:500; letter-spacing:-.01em; margin:0}
+  .mono{font-family:var(--mono)}
+  .kicker{font-family:var(--mono); text-transform:uppercase; letter-spacing:.16em; font-size:10px; font-weight:500; color:var(--ink3)}
+  .hand{font-family:'Caveat',cursive; font-weight:600; color:var(--teal); font-size:18px; line-height:1}
+  .tnum{font-variant-numeric:tabular-nums}
+  button{font-family:inherit; cursor:pointer; border:none; background:none}
+  :focus-visible{outline:2px solid var(--teal); outline-offset:2px; border-radius:8px}
+
+  /* ---- shell ---- */
+  .app{display:grid; grid-template-columns:236px 1fr; min-height:100vh}
+  .sidebar{border-right:1px solid var(--line); background:var(--card); padding:18px 14px; display:flex; flex-direction:column; gap:4px}
+  .brand{display:flex; align-items:center; gap:9px; padding:6px 8px 16px}
+  .brand b{font-weight:600; font-size:15px; letter-spacing:-.02em}
+  .org{display:flex; align-items:center; gap:9px; padding:9px 10px; border:1px solid var(--line); border-radius:10px; margin-bottom:14px; background:var(--paper)}
+  .org .logo{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#0C6E7A,#3A9AA6);color:#fff;display:grid;place-items:center;font-weight:600;font-size:12px;flex:none}
+  .org small{color:var(--ink3); font-size:11px; display:block}
+  .org .nm{font-weight:550; font-size:13px}
+  .navlabel{font-family:var(--mono); text-transform:uppercase; letter-spacing:.14em; font-size:9.5px; color:var(--ink3); padding:10px 10px 4px}
+  .nav{display:flex; align-items:center; gap:11px; padding:8px 10px; border-radius:9px; color:var(--ink2); font-size:13.5px; font-weight:450; text-decoration:none; position:relative}
+  .nav:hover{background:var(--paper2)}
+  .nav.active{background:var(--teal-soft); color:var(--teal); font-weight:550}
+  .nav svg{width:17px;height:17px;flex:none;opacity:.85}
+  .nav .count{margin-left:auto; font-family:var(--mono); font-size:10.5px; background:var(--critical); color:#fff; border-radius:20px; padding:1px 7px; font-weight:500}
+  .nav.active .count{background:var(--critical)}
+  .sidebar .spacer{flex:1}
+  .me{display:flex; align-items:center; gap:9px; padding:8px 10px; border-top:1px solid var(--line); margin-top:8px}
+  .me .av{width:28px;height:28px;border-radius:50%;background:#D9CFC0;display:grid;place-items:center;font-weight:600;font-size:11px;color:#5b574d;flex:none}
+
+  /* ---- main ---- */
+  .main{display:flex; flex-direction:column; min-width:0}
+  .topbar{display:flex; align-items:center; gap:14px; padding:14px 26px; border-bottom:1px solid var(--line); background:rgba(251,250,247,.85); backdrop-filter:blur(6px); position:sticky; top:0; z-index:20}
+  .ask{flex:1; max-width:560px; display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--line); border-radius:11px; padding:9px 13px; color:var(--ink3)}
+  .ask svg{width:15px;height:15px;color:var(--teal)}
+  .ask input{border:none; background:none; outline:none; flex:1; font-family:inherit; font-size:13px; color:var(--ink)}
+  .ask .slash{font-family:var(--mono); font-size:10px; border:1px solid var(--line); border-radius:5px; padding:1px 5px; color:var(--ink3)}
+  .topbtn{display:flex; align-items:center; gap:7px; border:1px solid var(--line); background:var(--card); border-radius:10px; padding:8px 12px; font-size:12.5px; font-weight:500; color:var(--ink)}
+  .topbtn:hover{background:var(--paper2)}
+  .topbtn svg{width:15px;height:15px}
+
+  .content{padding:24px 26px 60px; max-width:1080px; width:100%; margin:0 auto}
+
+  /* header row */
+  .pagehead{display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin-bottom:6px; flex-wrap:wrap}
+  .pagehead h1{font-size:30px}
+  .pagehead .sub{color:var(--ink2); font-size:13.5px; margin-top:5px; max-width:46ch}
+  .loop{display:flex; align-items:center; gap:7px; margin-top:10px}
+  .loop span{font-family:var(--mono); font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink3)}
+  .loop b{color:var(--teal); font-weight:600}
+  .loop .on{color:var(--ink)}
+
+  .toggle{display:inline-flex; background:var(--paper2); border:1px solid var(--line); border-radius:11px; padding:3px}
+  .toggle button{padding:7px 14px; border-radius:8px; font-size:12.5px; font-weight:550; color:var(--ink2)}
+  .toggle button.sel{background:var(--card); color:var(--ink); box-shadow:0 1px 2px rgba(27,26,23,.06)}
+  .toggle button .dot{display:inline-block; width:7px;height:7px;border-radius:50%; background:var(--critical); margin-right:6px; vertical-align:middle}
+
+  /* before stream */
+  .stream{margin-top:18px; border:1px solid var(--line); border-radius:var(--radius); background:var(--card); overflow:hidden}
+  .stream .row{display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line)}
+  .stream .row:last-child{border-bottom:none}
+  .stream .row .dot{width:7px;height:7px;border-radius:50%; background:var(--ink3); flex:none; opacity:.5}
+  .stream .row .t{font-size:13px; color:var(--ink); flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .stream .row .time{font-family:var(--mono); font-size:10.5px; color:var(--ink3); flex:none}
+  .streamnote{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--paper2)}
+  .streamnote p{margin:0;font-size:12px;color:var(--ink2)}
+
+  /* tiers */
+  .tier{margin-top:22px}
+  .tierhead{display:flex; align-items:center; gap:10px; margin-bottom:11px}
+  .tierhead .bar{width:4px; height:16px; border-radius:3px}
+  .tierhead h2{font-size:16px; font-family:var(--sans); font-weight:600; letter-spacing:-.01em}
+  .tierhead .n{font-family:var(--mono); font-size:11px; color:var(--ink2); background:var(--paper2); border:1px solid var(--line); border-radius:20px; padding:1px 9px; font-weight:500}
+  .tierhead .desc{color:var(--ink3); font-size:12px; margin-left:auto}
+
+  .cards{display:flex; flex-direction:column; gap:10px}
+  .card{border:1px solid var(--line); border-radius:var(--radius); background:var(--card); padding:0; display:flex; overflow:hidden; box-shadow:var(--shadow); transition:transform .25s ease, opacity .25s ease, border-color .2s}
+  .card.go{opacity:0; transform:translateX(14px)}
+  .card .sev{width:4px; flex:none}
+  .card .body{padding:15px 17px; flex:1; min-width:0}
+  .card .top{display:flex; align-items:center; gap:10px}
+  .badge{font-family:var(--mono); font-size:9px; text-transform:uppercase; letter-spacing:.1em; padding:3px 7px; border-radius:6px; font-weight:500; border:1px solid}
+  .card .cat{font-family:var(--mono); font-size:9.5px; text-transform:uppercase; letter-spacing:.12em; color:var(--ink3)}
+  .card .time{margin-left:auto; font-family:var(--mono); font-size:10.5px; color:var(--ink3)}
+  .card h3{font-family:var(--sans); font-weight:600; font-size:15px; margin-top:9px; letter-spacing:-.01em}
+  .why{display:flex; gap:8px; align-items:flex-start; margin-top:8px; background:var(--teal-soft); border:1px solid rgba(12,110,122,.16); border-radius:9px; padding:8px 10px}
+  .why .ai{font-family:var(--mono); font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--teal); font-weight:500; display:flex; align-items:center; gap:5px; flex:none; margin-top:1px}
+  .why p{margin:0; font-size:12px; color:var(--ink); line-height:1.4}
+  .blast{display:flex; flex-wrap:wrap; gap:6px; margin-top:9px}
+  .chip{display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-family:var(--mono); color:var(--ink2); background:var(--paper2); border:1px solid var(--line); border-radius:7px; padding:3px 8px}
+  .chip.orgwide{color:var(--critical); border-color:rgba(190,67,57,.28); background:rgba(190,67,57,.06)}
+  .actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:13px}
+  .btn{font-size:12px; font-weight:500; padding:7px 13px; border-radius:9px; border:1px solid transparent; transition:background .15s,border-color .15s}
+  .btn.text{color:var(--ink2); padding:7px 4px}
+  .btn.text:hover{color:var(--ink)}
+  .btn.ghost{color:var(--ink); }
+  .btn.ghost:hover{background:var(--paper2)}
+  .btn.outline{color:var(--ink); background:var(--card); border-color:var(--line)}
+  .btn.outline:hover{border-color:var(--ink3)}
+  .btn.primary{color:var(--teal); background:var(--teal-soft); border-color:rgba(12,110,122,.4); font-weight:600}
+  .btn.primary:hover{background:#dfeeed}
+  .btn.danger{color:#fff; background:var(--critical); font-weight:600}
+  .btn.danger:hover{background:#a83a30}
+  .resolved{display:flex;align-items:center;gap:8px;margin-top:11px;color:var(--sage);font-size:12px;font-weight:500}
+  .resolved svg{width:15px;height:15px}
+
+  .guard{display:flex; gap:11px; align-items:flex-start; margin-top:18px; border:1px dashed rgba(12,110,122,.4); background:var(--teal-soft); border-radius:var(--radius); padding:14px 16px}
+  .guard svg{width:18px;height:18px;color:var(--teal);flex:none;margin-top:1px}
+  .guard b{font-weight:600}
+  .guard p{margin:0; font-size:12.5px; color:var(--ink)}
+
+  .empty{color:var(--ink3); font-size:12.5px; padding:12px 2px; font-style:italic}
+
+  /* drawer */
+  .scrim{position:fixed; inset:0; background:rgba(27,26,23,.28); opacity:0; pointer-events:none; transition:opacity .25s; z-index:40}
+  .scrim.open{opacity:1; pointer-events:auto}
+  .drawer{position:fixed; top:0; right:0; height:100%; width:380px; max-width:90vw; background:var(--card); border-left:1px solid var(--line); box-shadow:-20px 0 50px -30px rgba(27,26,23,.4); transform:translateX(100%); transition:transform .3s cubic-bezier(.4,0,.2,1); z-index:50; display:flex; flex-direction:column}
+  .drawer.open{transform:none}
+  .drawer header{display:flex; align-items:center; justify-content:space-between; padding:18px 20px; border-bottom:1px solid var(--line)}
+  .drawer header h2{font-size:18px}
+  .drawer .x{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--ink2)}
+  .drawer .x:hover{background:var(--paper2)}
+  .drawer .scrollwrap{overflow:auto; padding:20px; display:flex; flex-direction:column; gap:22px}
+  .field label{font-size:13px; font-weight:600; display:block}
+  .field .hint{font-size:11.5px; color:var(--ink3); margin-top:2px}
+  .seg{display:flex; gap:6px; margin-top:10px}
+  .seg button{flex:1; padding:9px; border:1px solid var(--line); border-radius:9px; font-size:11.5px; font-weight:500; color:var(--ink2); background:var(--paper)}
+  .seg button.sel{background:var(--teal-soft); color:var(--teal); border-color:rgba(12,110,122,.4)}
+  .switchrow{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 0; border-top:1px solid var(--line)}
+  .switchrow:first-child{border-top:none}
+  .switchrow .lbl{font-size:13px; font-weight:500}
+  .switchrow .sub{font-size:11px; color:var(--ink3)}
+  .sw{width:38px;height:22px;border-radius:20px;background:var(--line);position:relative;transition:background .2s;flex:none}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .2s}
+  .sw.on{background:var(--teal)}
+  .sw.on::after{left:18px}
+  .sw.lock{background:var(--paper2); cursor:not-allowed}
+  .sw.lock::after{background:var(--ink3)}
+  .lockednote{font-size:10.5px;color:var(--critical);font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em}
+
+  /* toast + live */
+  .toast{position:fixed; bottom:22px; left:50%; transform:translate(-50%,18px); background:var(--ink); color:var(--paper); padding:11px 18px; border-radius:11px; font-size:12.5px; font-weight:500; box-shadow:var(--shadow); opacity:0; pointer-events:none; transition:opacity .25s,transform .25s; z-index:60; display:flex; align-items:center; gap:9px}
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+  .toast .u{color:#8fd6c4; text-decoration:underline; cursor:pointer}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+  .askchip{font-size:11.5px;font-family:var(--mono);color:var(--teal);background:var(--teal-soft);border:1px solid rgba(12,110,122,.25);border-radius:20px;padding:4px 11px}
+  .askchip:hover{background:#dfeeed}
+  @media (max-width:880px){ .app{grid-template-columns:1fr} .sidebar{display:none} }
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important} }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- sidebar -->
+  <aside class="sidebar" aria-label="Admin Center navigation">
+    <div class="brand">
+      <svg width="16" height="16" viewBox="0 0 13 13" aria-hidden="true"><path d="M6.5.5 7.9 5.1 12.5 6.5 7.9 7.9 6.5 12.5 5.1 7.9.5 6.5 5.1 5.1Z" fill="var(--teal)"/></svg>
+      <b>Signal</b>
+    </div>
+    <div class="org">
+      <span class="logo">M</span>
+      <div><span class="nm">Meridian Studio</span><small>Admin Center</small></div>
+    </div>
+    <span class="navlabel">Manage</span>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 11a3 3 0 1 0 0-6M14 20a6 6 0 0 1 7-5"/></svg>Users &amp; groups</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l7 3v5c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg>Security</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg>Billing</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Products</a>
+    <a class="nav" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Audit log</a>
+    <span class="navlabel">Attention</span>
+    <a class="nav active" href="#" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M18 8A6 6 0 1 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>Notifications<span class="count" id="navCount">5</span></a>
+    <div class="spacer"></div>
+    <div class="me"><span class="av">ML</span><div><div style="font-weight:550;font-size:12.5px">Mara Lund</div><div style="font-size:11px;color:var(--ink3)">Owner · admin</div></div></div>
+  </aside>
+
+  <!-- main -->
+  <div class="main">
+    <div class="topbar">
+      <div class="ask">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2 4.5 13H11l-1 9 8.5-11H12z"/></svg>
+        <input id="askInput" placeholder="Ask Signal, or / for actions…" aria-label="Ask Signal" />
+        <span class="slash">/</span>
+      </div>
+      <button class="topbtn" id="settingsBtn" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h7M15 18h5"/><circle cx="16" cy="6" r="2" fill="var(--card)"/><circle cx="8" cy="12" r="2" fill="var(--card)"/><circle cx="13" cy="18" r="2" fill="var(--card)"/></svg>
+        What may interrupt me
+      </button>
+    </div>
+
+    <div class="content">
+      <div class="pagehead">
+        <div>
+          <h1>Notifications</h1>
+          <p class="sub" id="subline">Signal triaged <b id="totalCount">16</b> events. <b id="nowSub">5</b> need you — the rest are handled or waiting for your morning digest.</p>
+          <div class="loop">
+            <b>Notice</b><span>→</span><span class="on">Diagnose</span><span>→</span><span class="on">Act</span>
+            <span style="margin-left:6px">· AI does the heavy lifting, you stay in control</span>
+          </div>
+          <div class="chips">
+            <button class="askchip" data-ask="now">What needs me today?</button>
+            <button class="askchip" data-ask="access">Auto-handle low-risk access</button>
+            <button class="askchip" data-ask="quiet">Quiet until 9am</button>
+          </div>
+        </div>
+        <div class="toggle" role="tablist" aria-label="View">
+          <button id="tBefore" role="tab" aria-selected="false"><span class="dot"></span>The old way</button>
+          <button id="tAfter" class="sel" role="tab" aria-selected="true">With Signal</button>
+        </div>
+      </div>
+
+      <div id="surface" aria-live="off"></div>
+    </div>
+  </div>
+</div>
+
+<!-- settings drawer -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+  <header>
+    <div><span class="kicker" style="color:var(--teal)">You govern the rules</span><h2 id="drawerTitle">What may interrupt me</h2></div>
+    <button class="x" id="closeDrawer" aria-label="Close settings">✕</button>
+  </header>
+  <div class="scrollwrap">
+    <div class="field">
+      <label>Interrupt threshold</label>
+      <p class="hint">Only events at or above this severity reach “Needs you now.” The rest wait in your digest.</p>
+      <div class="seg" id="threshSeg">
+        <button data-th="medium">Medium +</button>
+        <button data-th="high" class="sel">High +</button>
+        <button data-th="critical">Critical only</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Auto-handle routine events</label>
+      <p class="hint">Let Signal clear low-risk events by your policy, so they never interrupt you.</p>
+      <div id="autoList" style="margin-top:6px"></div>
+    </div>
+
+    <div class="field">
+      <label>Rhythm</label>
+      <div class="switchrow"><div><div class="lbl">Quiet hours</div><div class="sub">Hold non-critical until 9:00am</div></div><button class="sw" id="swQuiet" role="switch" aria-checked="false" aria-label="Quiet hours"></button></div>
+      <div class="switchrow"><div><div class="lbl">Daily digest</div><div class="sub">“Worth knowing” batched · 9:00am</div></div><button class="sw on" id="swDigest" role="switch" aria-checked="true" aria-label="Daily digest"></button></div>
+    </div>
+  </div>
+</aside>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="sr" id="live" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+  // ---------- data ----------
+  const CAT = {
+    security:{label:'Security', tone:'var(--critical)'},
+    access:{label:'Access', tone:'var(--amber)'},
+    billing:{label:'Billing', tone:'var(--critical)'},
+    users:{label:'Users', tone:'var(--indigo)'},
+    products:{label:'Products', tone:'var(--indigo)'},
+    compliance:{label:'Compliance', tone:'var(--ink3)'}
+  };
+  const SEVRANK = {critical:3, high:2, medium:1, low:0};
+  const SEVTONE = {critical:'var(--critical)', high:'var(--amber)', medium:'var(--indigo)', low:'var(--ink3)'};
+
+  // base notifications (id, cat, sev, title, time, why, blast[], actions[])
+  const DATA = [
+    {id:'n1', cat:'security', sev:'critical', title:'Admin sign-in from a new country', time:'2m', why:'New device + a sign-in from Lisbon 40 min after one in Melbourne — likely impossible travel.', blast:[{t:'1 owner account',o:false},{t:'org-wide if taken over',o:true}], actions:[{l:'Revoke session',k:'danger',done:'Session revoked · user notified'},{l:'It’s me — dismiss',k:'text'}]},
+    {id:'n2', cat:'billing', sev:'critical', title:'Payment failed — subscription suspends in 3 days', time:'1h', why:'Card on file expired. At suspension, all members lose access.', blast:[{t:'142 users',o:false},{t:'org-wide',o:true}], actions:[{l:'Retry payment',k:'primary',done:'Payment retried successfully'},{l:'Update card',k:'outline'}]},
+    {id:'n3', cat:'security', sev:'high', title:'New admin role granted to j.rivera', time:'3h', why:'A standard member was given full admin — a privilege escalation worth a second look.', blast:[{t:'1 user → full org access',o:false}], actions:[{l:'Review change',k:'primary',done:'Reviewed'},{l:'Revoke role',k:'danger',done:'Admin role revoked'}]},
+    {id:'n4', cat:'access', sev:'high', title:'Access request: Finance app for 3 users', time:'4h', why:'Finance is a sensitive group, so this one needs a human — not your auto-approve policy.', blast:[{t:'3 users · Finance',o:false}], actions:[{l:'Approve',k:'primary',done:'Access approved'},{l:'Review',k:'outline'},{l:'Deny',k:'text'}]},
+    {id:'n5', cat:'security', sev:'high', title:'MFA turned off for an admin account', time:'5h', why:'Your policy requires MFA for admins; this account is now non-compliant.', blast:[{t:'1 admin',o:false}], actions:[{l:'Require MFA',k:'primary',done:'MFA re-enforced'},{l:'Review',k:'outline'}]},
+
+    {id:'n6', cat:'access', sev:'medium', title:'2 low-risk join requests auto-approved', time:'20m', why:'Known company domain + your auto-approve policy. Logged, no action needed.', auto:true, blast:[{t:'2 users',o:false}], actions:[]},
+    {id:'n7', cat:'security', sev:'low', title:'12 routine sign-ins from known devices', time:'1h', why:'Deduped into one line so they don’t crowd the feed.', auto:true, blast:[{t:'9 members',o:false}], actions:[]},
+    {id:'n8', cat:'users', sev:'low', title:'6 users provisioned via SSO this week', time:'2h', why:'Matches your SCIM auto-provision rule.', auto:true, blast:[{t:'6 users',o:false}], actions:[]},
+    {id:'n9', cat:'products', sev:'low', title:'Nightly backup completed for all workspaces', time:'8h', why:'Routine success — surfaced only if it fails.', auto:true, blast:[{t:'all workspaces',o:false}], actions:[]},
+    {id:'n10', cat:'billing', sev:'low', title:'Monthly usage report is ready', time:'1d', why:'Filed for you; no overage detected.', auto:true, blast:[], actions:[]},
+
+    {id:'n11', cat:'products', sev:'medium', title:'Scheduled maintenance · Sunday 02:00', time:'1d', why:'Heads-up — no action unless you want to notify your team.', worth:true, blast:[], actions:[]},
+    {id:'n12', cat:'compliance', sev:'low', title:'Quarterly audit-log export available', time:'1d', why:'Ready to download when you need it.', worth:true, blast:[], actions:[]},
+    {id:'n13', cat:'users', sev:'low', title:'Seat usage at 78% of your plan', time:'2d', why:'Trending up ~4%/week — worth knowing before renewal.', worth:true, blast:[], actions:[]},
+    {id:'n14', cat:'products', sev:'low', title:'New: bulk role assignment', time:'3d', why:'A feature that could save you time on the Finance request.', worth:true, blast:[], actions:[]},
+    {id:'n15', cat:'compliance', sev:'low', title:'Domain verification renewed', time:'3d', why:'Auto-renewed for meridian.studio.', worth:true, blast:[], actions:[]},
+    {id:'n16', cat:'users', sev:'low', title:'3 guests invited to Marketing', time:'4d', why:'Within your guest policy.', worth:true, blast:[], actions:[]}
+  ];
+
+  // ---------- state ----------
+  const state = {
+    view:'after',
+    threshold:'high',         // medium | high | critical
+    quiet:false,
+    autoHandle:{ access:true, users:true, products:true, billing:true, compliance:true, security:false },
+    resolved:{},              // id -> done text
+  };
+
+  const $ = (s,e=document)=>e.querySelector(s);
+  const surface = $('#surface');
+  const live = $('#live');
+
+  // ---------- tier logic ----------
+  function tierFor(n){
+    if(state.resolved[n.id]) return 'handled';
+    if(n.worth) return 'worth';
+    if(n.auto && state.autoHandle[n.cat]) return 'handled';
+    // an "auto" item whose category auto-handle is OFF becomes a live item
+    const meetsThreshold = SEVRANK[n.sev] >= SEVRANK[state.threshold];
+    if(n.sev==='critical') return 'now';                  // criticals always interrupt
+    if(state.autoHandle[n.cat] && SEVRANK[n.sev]<3) {
+      // routine in an auto-handled category, but high/medium still needs review unless low
+      if(n.sev==='low') return 'handled';
+    }
+    if(meetsThreshold) return 'now';
+    return 'worth';
+  }
+  function groups(){
+    const g={now:[],handled:[],worth:[]};
+    DATA.forEach(n=>{ g[tierFor(n)].push(n); });
+    // sort "now" by severity desc
+    g.now.sort((a,b)=>SEVRANK[b.sev]-SEVRANK[a.sev]);
+    return g;
+  }
+
+  // ---------- render ----------
+  function el(html){ const t=document.createElement('template'); t.innerHTML=html.trim(); return t.content.firstChild; }
+  function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+  function cardHTML(n){
+    const tone = SEVTONE[n.sev];
+    const sev = n.sev[0].toUpperCase()+n.sev.slice(1);
+    const resolved = state.resolved[n.id];
+    const blast = (n.blast||[]).map(b=>`<span class="chip ${b.o?'orgwide':''}">${b.o?'⚠ ':''}${esc(b.t)}</span>`).join('');
+    let actions='';
+    if(resolved){
+      actions = `<div class="resolved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l4 4 10-10" stroke-linecap="round" stroke-linejoin="round"/></svg>${esc(resolved)}</div>`;
+    } else if(n.actions && n.actions.length){
+      actions = `<div class="actions">`+n.actions.map((a,i)=>`<button class="btn ${a.k}" data-id="${n.id}" data-act="${i}">${esc(a.l)}</button>`).join('')+`</div>`;
+    }
+    return `<article class="card" id="card-${n.id}" tabindex="-1" aria-label="${esc(sev)} — ${esc(n.title)}">
+      <div class="sev" style="background:${tone}"></div>
+      <div class="body">
+        <div class="top">
+          <span class="badge" style="color:${tone};border-color:${tone}40;background:${tone}12">${sev}</span>
+          <span class="cat">${esc(CAT[n.cat].label)}</span>
+          <span class="time">${esc(n.time)} ago</span>
+        </div>
+        <h3>${esc(n.title)}</h3>
+        <div class="why"><span class="ai"><svg width="11" height="11" viewBox="0 0 13 13"><path d="M6.5.5 7.9 5.1 12.5 6.5 7.9 7.9 6.5 12.5 5.1 7.9.5 6.5 5.1 5.1Z" fill="currentColor"/></svg>Why</span><p>${esc(n.why)}</p></div>
+        ${blast?`<div class="blast">${blast}</div>`:''}
+        ${actions}
+      </div>
+    </article>`;
+  }
+
+  const TIERMETA = {
+    now:{title:'Needs you now', tone:'var(--critical)', desc:'Curated — act in place'},
+    handled:{title:'Handled for you', tone:'var(--sage)', desc:'Auto-triaged by your policy'},
+    worth:{title:'Worth knowing', tone:'var(--indigo)', desc:'Batched into your 9:00am digest'}
+  };
+
+  function handledLine(n){
+    const resolved = state.resolved[n.id];
+    return `<div class="card" style="box-shadow:none"><div class="sev" style="background:${SEVTONE[n.sev]};opacity:.5"></div>
+      <div class="body" style="padding:11px 16px">
+        <div class="top"><span class="cat">${esc(CAT[n.cat].label)}</span><span class="time">${esc(n.time)} ago</span></div>
+        <h3 style="font-size:13.5px;margin-top:5px">${esc(n.title)}</h3>
+        <p style="margin:5px 0 0;font-size:11.5px;color:var(--ink2)">${resolved?'<b style=\"color:var(--sage)\">✓ '+esc(resolved)+'</b> · ':''}${esc(n.why)}</p>
+      </div></div>`;
+  }
+
+  function renderAfter(){
+    const g = groups();
+    let html='';
+    // now
+    html += `<section class="tier" aria-labelledby="h-now"><div class="tierhead"><span class="bar" style="background:${TIERMETA.now.tone}"></span><h2 id="h-now">${TIERMETA.now.title}</h2><span class="n">${g.now.length}</span><span class="desc">${TIERMETA.now.desc}</span></div><div class="cards">`;
+    html += g.now.length? g.now.map(cardHTML).join('') : `<p class="empty">Nothing needs you right now. Signal is watching.</p>`;
+    html += `</div>`;
+    html += `<div class="guard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l7 3v5c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg><p><b>Signal never auto-resolves a security or access alert.</b> AI ranks, explains and recommends — the decision to revoke or approve always stays with you.</p></div>`;
+    html += `</section>`;
+    // handled
+    html += `<section class="tier" aria-labelledby="h-handled"><div class="tierhead"><span class="bar" style="background:${TIERMETA.handled.tone}"></span><h2 id="h-handled">${TIERMETA.handled.title}</h2><span class="n">${g.handled.length}</span><span class="desc">${TIERMETA.handled.desc}</span></div><div class="cards">`;
+    html += g.handled.length? g.handled.map(handledLine).join('') : `<p class="empty">Nothing auto-handled yet.</p>`;
+    html += `</div></section>`;
+    // worth
+    html += `<section class="tier" aria-labelledby="h-worth"><div class="tierhead"><span class="bar" style="background:${TIERMETA.worth.tone}"></span><h2 id="h-worth">${TIERMETA.worth.title}</h2><span class="n">${g.worth.length}</span><span class="desc">${TIERMETA.worth.desc}</span></div><div class="cards">`;
+    html += g.worth.map(handledLine).join('');
+    html += `</div></section>`;
+    surface.innerHTML = html;
+
+    // counts
+    $('#navCount').textContent = g.now.length;
+    $('#navCount').style.display = g.now.length? 'inline':'none';
+    $('#totalCount').textContent = DATA.length;
+    $('#nowSub').textContent = g.now.length;
+  }
+
+  function renderBefore(){
+    const rows = DATA.slice().map(n=>`<div class="row"><span class="dot" style="${n.sev==='critical'?'background:var(--critical);opacity:1':''}"></span><span class="t">${esc(n.title)}</span><span class="time">${esc(n.time)}</span></div>`).join('');
+    surface.innerHTML = `<div class="stream" role="list" aria-label="All notifications, newest first">${rows}
+      <div class="streamnote"><p><b>16 notifications, newest first.</b> The admin-takeover risk and the payment failure are in there — same weight as “backup completed.”</p><span class="hand">spot the one that matters</span></div></div>`;
+    $('#navCount').textContent = DATA.length;
+    $('#navCount').style.display='inline';
+  }
+
+  function render(){
+    if(state.view==='after') renderAfter(); else renderBefore();
+    $('#tAfter').classList.toggle('sel', state.view==='after');
+    $('#tBefore').classList.toggle('sel', state.view==='before');
+    $('#tAfter').setAttribute('aria-selected', state.view==='after');
+    $('#tBefore').setAttribute('aria-selected', state.view==='before');
+    $('#subline').style.display = state.view==='after'?'block':'none';
+    document.querySelector('.loop').style.visibility = state.view==='after'?'visible':'hidden';
+  }
+
+  // ---------- interactions ----------
+  function announce(msg){ live.textContent=''; setTimeout(()=>live.textContent=msg,30); }
+  let toastT;
+  function toast(msg, undo){
+    const t=$('#toast');
+    t.innerHTML = esc(msg)+(undo?` <span class="u" id="undo">Undo</span>`:'');
+    t.classList.add('show');
+    clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'), 3800);
+    if(undo){ $('#undo').onclick=()=>{ undo(); t.classList.remove('show'); }; }
+  }
+
+  surface.addEventListener('click', (e)=>{
+    const btn = e.target.closest('button[data-act]');
+    if(!btn) return;
+    const id = btn.dataset.id, n = DATA.find(x=>x.id===id), a = n.actions[+btn.dataset.act];
+    if(a.k==='text' || /dismiss/i.test(a.l) || /deny/i.test(a.l)){
+      // dismiss/deny -> mark handled silently
+      state.resolved[id] = a.done || 'Dismissed';
+    } else {
+      state.resolved[id] = a.done || 'Done';
+    }
+    const card = $('#card-'+id);
+    if(card){ card.classList.add('go'); }
+    announce(`${n.title}. ${a.done||'Done'}. Moved to Handled.`);
+    setTimeout(()=>{ render(); }, 260);
+    toast(`${a.done||'Done'}`, ()=>{ delete state.resolved[id]; render(); });
+  });
+
+  // toggle
+  $('#tBefore').onclick=()=>{ state.view='before'; render(); };
+  $('#tAfter').onclick=()=>{ state.view='after'; render(); };
+
+  // ask chips
+  document.querySelectorAll('.askchip').forEach(c=>c.onclick=()=>{
+    const k=c.dataset.ask;
+    if(k==='now'){ state.view='after'; render(); const h=$('#h-now'); h&&h.scrollIntoView({behavior:'smooth',block:'center'}); pulseNow(); toast('Showing what needs you now'); }
+    if(k==='access'){ state.autoHandle.access=true; render(); syncAuto(); toast('Low-risk access requests will be auto-handled', ()=>{state.autoHandle.access=false;render();syncAuto();}); }
+    if(k==='quiet'){ state.quiet=true; setSwitch($('#swQuiet'),true); toast('Quiet until 9:00am — only criticals will break through'); }
+  });
+  function pulseNow(){ const s=document.querySelector('[aria-labelledby="h-now"]'); if(!s)return; s.animate?[{boxShadow:'0 0 0 0 rgba(12,110,122,.0)'},{boxShadow:'0 0 0 3px rgba(12,110,122,.18)'},{boxShadow:'0 0 0 0 rgba(12,110,122,0)'}].forEach?s.animate([{outline:'2px solid rgba(12,110,122,0)'},{outline:'2px solid rgba(12,110,122,.5)'},{outline:'2px solid rgba(12,110,122,0)'}],{duration:1200}):0:0; }
+
+  // ---------- drawer ----------
+  const drawer=$('#drawer'), scrim=$('#scrim');
+  function openDrawer(){ drawer.classList.add('open'); scrim.classList.add('open'); $('#closeDrawer').focus(); }
+  function closeDrawer(){ drawer.classList.remove('open'); scrim.classList.remove('open'); $('#settingsBtn').focus(); }
+  $('#settingsBtn').onclick=openDrawer; $('#closeDrawer').onclick=closeDrawer; scrim.onclick=closeDrawer;
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&drawer.classList.contains('open')) closeDrawer(); });
+
+  // threshold
+  document.querySelectorAll('#threshSeg button').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('#threshSeg button').forEach(x=>x.classList.remove('sel'));
+    b.classList.add('sel'); state.threshold=b.dataset.th; render();
+    const labels={medium:'Medium and above',high:'High and above',critical:'Critical only'};
+    announce('Interrupt threshold set to '+labels[state.threshold]);
+  });
+
+  // auto-handle list
+  const AUTO_ROWS=[
+    {k:'security', sub:'Locked — can’t be auto-handled', lock:true},
+    {k:'access', sub:'Low-risk join requests'},
+    {k:'billing', sub:'Reports & receipts'},
+    {k:'users', sub:'SSO / SCIM provisioning'},
+    {k:'products', sub:'Backups & status'}
+  ];
+  function buildAuto(){
+    $('#autoList').innerHTML = AUTO_ROWS.map(r=>`
+      <div class="switchrow">
+        <div><div class="lbl">${CAT[r.k].label}</div><div class="sub ${r.lock?'lockednote':''}">${r.sub}</div></div>
+        <button class="sw ${r.lock?'lock':(state.autoHandle[r.k]?'on':'')}" data-cat="${r.k}" role="switch" aria-checked="${r.lock?'false':!!state.autoHandle[r.k]}" aria-label="Auto-handle ${CAT[r.k].label}" ${r.lock?'disabled':''}></button>
+      </div>`).join('');
+    $('#autoList').querySelectorAll('.sw[data-cat]').forEach(sw=>{
+      if(sw.classList.contains('lock')) return;
+      sw.onclick=()=>{ const c=sw.dataset.cat; state.autoHandle[c]=!state.autoHandle[c]; setSwitch(sw,state.autoHandle[c]); render();
+        announce((state.autoHandle[c]?'Auto-handling ':'Stopped auto-handling ')+CAT[c].label); };
+    });
+  }
+  function setSwitch(sw,on){ sw.classList.toggle('on',on); sw.setAttribute('aria-checked',!!on); }
+  function syncAuto(){ const sw=$('#autoList .sw[data-cat="access"]'); if(sw) setSwitch(sw,state.autoHandle.access); }
+
+  $('#swQuiet').onclick=()=>{ state.quiet=!state.quiet; setSwitch($('#swQuiet'),state.quiet); };
+  $('#swDigest').onclick=()=>{ const on=!$('#swDigest').classList.contains('on'); setSwitch($('#swDigest'),on); };
+
+  // ask input cosmetic
+  $('#askInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ toast('Ask Signal is a concept stub in this prototype'); e.target.value=''; }});
+
+  // init
+  buildAuto();
+  render();
+})();
+</script>
+</body>
+</html>
